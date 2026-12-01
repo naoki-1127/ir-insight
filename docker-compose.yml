@@ -45,6 +45,22 @@ services:
     environment:
       SEC_USER_AGENT: ${SEC_USER_AGENT}
 
+  mcp-server:
+    build:
+      context: .
+      dockerfile: mcp-server/Dockerfile
+    container_name: mcp_server_ir
+    depends_on:
+      - backend
+    environment:
+      APP_ENV: ${APP_ENV}
+      LISTEN_ADDR: ":8081"
+      PUBLIC_URL: ${MCP_PUBLIC_URL}
+      BACKEND_URL: http://backend:3000
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      AUTH_MODES: ${MCP_AUTH_MODES}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+
   batch:
     build: ./batch
     container_name: batch_ir

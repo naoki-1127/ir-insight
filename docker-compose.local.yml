@@ -26,6 +26,10 @@ services:
       - db
       - redis
 
+  mcp-server:
+    ports:
+      - "8081:8081"
+
 volumes:
   db_data:
   redis_data:
