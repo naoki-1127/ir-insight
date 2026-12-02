@@ -1,7 +1,6 @@
 import { Router, Request, Response } from "express";
 import {
   authMiddleware,
-  authOrApiKeyMiddleware,
   requirePrincipal,
 } from "../middleware/auth.js";
 import {
@@ -42,7 +41,7 @@ type RestoreCompanyResponse = { success: true } | { error: string };
 
 router.get(
   "/search",
-  authOrApiKeyMiddleware,
+  authMiddleware,
   async (
     req: Request<{}, {}, {}, SearchQuery>,
     res: Response<CompanyBaseResponse>,
@@ -97,7 +96,7 @@ router.get(
 // 銘柄をウォッチに登録する。cik と name は互換のため受け取るが使わず、ticker から EDGAR で解決する
 router.post(
   "/",
-  authOrApiKeyMiddleware,
+  authMiddleware,
   async (
     req: Request<{}, {}, Partial<CompanyBase>>,
     res: Response<RegisterCompanyResponse>,
