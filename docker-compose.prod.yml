@@ -27,6 +27,9 @@ services:
   edgar-checker:
     restart: always
 
+  mcp-server:
+    restart: always
+
   batch:
     restart: always
 

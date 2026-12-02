@@ -1,96 +1,65 @@
+// mcp-server は IR Insight のリモート MCP サーバ（Streamable HTTP）。
+// 認証して Principal を作り、backend の内部 API を呼んで MCP の応答に整形する。
 package main
 
 import (
 	"context"
-	"fmt"
-	"log"
-	"strings"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"irinsight/mcp-server/internal/backend"
+	"irinsight/mcp-server/internal/config"
+	"irinsight/mcp-server/internal/server"
 )
 
 func main() {
-	backend, err := newBackendClient()
+	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal("config error:", err)
+		slog.Error("invalid config", "err", err)
+		os.Exit(1)
+	}
+	logger := newLogger(cfg.LogFormat)
+
+	handler := server.New(cfg, backend.New(cfg.BackendURL, cfg.InternalAPISecret), logger)
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
-	server := mcp.NewServer(&mcp.Implementation{Name: "ticker", Title: "ticker tool", Version: "1.0.0"}, &mcp.ServerOptions{})
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "ticker",
-		Description: "そのままtickerを返す",
-	}, handleTicker)
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "register_company",
-		Description: "米国株のティッカーを指定して企業を登録する。登録すると直近2年分の決算(8-K Item 2.02)の取得・要約が始まる。",
-	}, backend.handleRegisterCompany)
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "get_company",
-		Description: "自分のアカウントに登録されている企業を登録する。",
-	}, backend.handleGetMyCompanies)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	err = server.Run(context.Background(), &mcp.StdioTransport{})
-	if err != nil {
-		log.Fatal("server error:", err)
-	}
-}
-
-// TickerInput は "ticker" ツールの入力スキーマを定義します。
-type TickerInput struct {
-	Text string `json:"text" jsonschema:"UTF-8 text to be mirrored"`
-}
-
-// TickerOutput は "ticker" ツールの出力スキーマを定義します。
-type TickerOutput struct {
-	Text string `json:"text" jsonschema:"Mirrored text"`
-}
-
-func handleTicker(_ context.Context, _ *mcp.CallToolRequest, input TickerInput) (*mcp.CallToolResult, TickerOutput, error) {
-	return nil, TickerOutput{Text: "ANET"}, nil
-}
-
-// RegisterCompanyInput は "register_company" ツールの入力スキーマ。
-type RegisterCompanyInput struct {
-	Ticker string `json:"ticker" jsonschema:"US stock ticker symbol, e.g. ANET"`
-}
-
-// RegisterCompanyOutput は "register_company" ツールの出力スキーマ。
-type RegisterCompanyOutput struct {
-	Company RegisteredCompany `json:"company"`
-}
-
-// handleRegisterCompany は ticker から SEC の企業情報(CIK・社名)を backend の検索で確定させ、
-// backend の登録APIを呼ぶ。CIK をモデルに推測させないよう、入力は ticker だけにしている。
-func (c *backendClient) handleRegisterCompany(ctx context.Context, _ *mcp.CallToolRequest, input RegisterCompanyInput) (*mcp.CallToolResult, RegisterCompanyOutput, error) {
-	ticker := strings.ToUpper(strings.TrimSpace(input.Ticker))
-	if ticker == "" {
-		return nil, RegisterCompanyOutput{}, fmt.Errorf("ticker is required")
-	}
-
-	candidates, err := c.searchCompanies(ctx, ticker)
-	if err != nil {
-		return nil, RegisterCompanyOutput{}, err
-	}
-	var found *Company
-	for i := range candidates {
-		if strings.EqualFold(candidates[i].Ticker, ticker) {
-			found = &candidates[i]
-			break
+	go func() {
+		logger.Info("mcp-server listening", "addr", cfg.ListenAddr, "public_url", cfg.PublicURL, "env", cfg.AppEnv, "auth_modes", cfg.AuthModes)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("server error", "err", err)
+			os.Exit(1)
 		}
-	}
-	if found == nil {
-		return nil, RegisterCompanyOutput{}, fmt.Errorf("ticker %q not found in SEC company list", ticker)
-	}
+	}()
 
-	registered, err := c.registerCompany(ctx, *found)
-	if err != nil {
-		return nil, RegisterCompanyOutput{}, err
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		logger.Error("shutdown error", "err", err)
 	}
-	return nil, RegisterCompanyOutput{Company: registered}, nil
 }
 
-// handleGetMyCompanies は 自分が登録している銘柄をリストで返す
-func (c *backendClient) handleGetMyCompanies(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-	candidates, err := c.getMyCompanies(ctx)
-	return nil, candidates, err
+func newLogger(format string) *slog.Logger {
+	var h slog.Handler
+	if format == "json" {
+		h = slog.NewJSONHandler(os.Stdout, nil)
+	} else {
+		h = slog.NewTextHandler(os.Stdout, nil)
+	}
+	l := slog.New(h).With("service", "mcp-server")
+	slog.SetDefault(l)
+	return l
 }

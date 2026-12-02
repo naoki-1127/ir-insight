@@ -1,0 +1,6 @@
+# ルートをコンテキストにするので、必要なものだけ送る（テストは含めない）
+*
+!go.mod
+!go.sum
+!mcp-server/**/*.go
+mcp-server/**/*_test.go
