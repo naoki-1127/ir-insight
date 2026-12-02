@@ -8,6 +8,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // マイグレーションはテーブル所有者のロールで行う。アプリは DATABASE_URL（RLS がかかるロール）を使う（ADR 0005）
+    url: env("MIGRATION_DATABASE_URL"),
   },
 });
