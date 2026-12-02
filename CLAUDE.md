@@ -73,7 +73,7 @@ Node ×2、Go ×2、PostgreSQL、Redis が同居するので、**メモリ 2GB �
 
 - MCP で未認証のときは `401` と `WWW-Authenticate: Bearer resource_metadata="<PUBLIC_URL>/.well-known/oauth-protected-resource"` を返す
 - `/.well-known/oauth-protected-resource`（RFC 9728）を公開する。`resource`（`<PUBLIC_URL>/mcp`）と `authorization_servers` は設定から組み立てる
-- 既存の `authOrApiKeyMiddleware`（共有キー `MCP_API_KEY`。暫定で `MCP_API_KEY_USER_ID` のユーザとして扱う）は廃止し、内部 API に置き換える
+- 共有キー（`MCP_API_KEY` と `authOrApiKeyMiddleware`）は廃止済み。backend の Web 用 API は JWT のみで受け付け、`iri_` の API キーは mcp-server の入口でだけ使う（[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
 
 ### Principal
 どの入口でも、最終的に同じ形に正規化する。
