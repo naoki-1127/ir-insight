@@ -41,8 +41,9 @@ export const earningsWorker = new Worker<EarningsJobData>(
     // OpenAI解析
     const summary = await summarizeIR(textForAI);
     if (!summary.success) {
-      console.error(summary.error);
-      return;
+      // 例外にして BullMQ に failed として記録させる。自動の再試行はしない（ADR 0003）。
+      // 原因（キー切れ、レート制限など）を直してから `npm run jobs -- retry` で再実行する
+      throw new Error(`summarize failed: ${summary.error}`);
     }
     const [fyPart, qPart] = summary.data.fiscal_period?.split(" ") ?? [];
     const fiscalYear = Number(fyPart.replace("FY", ""));
@@ -93,6 +94,8 @@ export const earningsWorker = new Worker<EarningsJobData>(
   },
 );
 
-earningsWorker.on("failed", (job: any, err: any) => {
-  console.error(`[worker] failed: ${job?.id}`, err.message);
+earningsWorker.on("failed", (job, err) => {
+  console.error(
+    `[worker] failed: job=${job?.id} accession=${job?.data.accessionNumber} ${err.message}`,
+  );
 });

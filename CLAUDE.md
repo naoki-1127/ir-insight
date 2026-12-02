@@ -204,6 +204,7 @@ Compose 用の env はリポジトリ直下の `.env.local` と `.env.prod` に�
 - マイグレーションは `prisma migrate deploy` で両環境に適用する（所有者ロールで実行する）
 - MCP 用の API キーは backend の CLI で発行・一覧・失効する（`npm run apikey -- create --email <email> --name <name>`。[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
 - backend のテスト：`npm test`（Node のテストランナーを tsx で実行する）
+- 8-K 取得ジョブは失敗しても自動で再試行しない。`npm run jobs -- failed` で確認し、原因を直してから `npm run jobs -- retry` で再実行する。過去分の取り直しは `npm run jobs -- backfill --ticker <T>`（[ADR 0003](docs/adr/0003-earnings-job-failures-manual-rerun.md)）
 - MCP の動作確認
   - リモート（HTTP）：MCP Inspector か Claude Code から `http://localhost:8081/mcp`
 - Go のビルド成果物（`mcp-server/mcp-server`、`edgar-checker/edgar-checker`）はコミットしない
