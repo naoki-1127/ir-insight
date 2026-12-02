@@ -7,6 +7,10 @@ import irRoutes from "./routes/ir.js";
 import companyRoutes from "./routes/company.js";
 import internalRoutes from "./routes/internal.js";
 import "./queues/earningsWorker.js";
+import { assertRlsEnforced } from "./lib/prisma.js";
+
+// RLS をバイパスできるロールで接続していたら起動しない（ADR 0005）
+await assertRlsEnforced();
 
 const app = express();
 app.use(

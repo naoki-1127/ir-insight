@@ -25,9 +25,12 @@ export const enqueue8KJobs = async (companyId: CompanyId, cik: string) => {
 //ここではDB存在チェックとキュー投入だけを行う
 export const checkAllCompaniesForNew8K = async (): Promise<checkNew8k> => {
   try {
-    // 誰か 1 人以上がウォッチ中（アーカイブしていない）の銘柄だけを新着チェックの対象にする
+    // 誰か 1 人以上がウォッチ中（アーカイブしていない）の銘柄だけを新着チェックの対象にする。
+    // ユーザをまたぐので、Watchlist は RLS の例外の関数 watched_company_ids で引く（ADR 0005）
+    const watched = await prisma.$queryRaw<{ companyId: string }[]>`
+      SELECT "companyId" FROM watched_company_ids()`;
     const companies = await prisma.company.findMany({
-      where: { watchlists: { some: { archivedAt: null } } },
+      where: { id: { in: watched.map((w) => w.companyId) } },
       select: { id: true, ticker: true, cik: true },
     });
     console.log(`[check-all] checking: ${companies.length} companies`);

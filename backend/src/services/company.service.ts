@@ -92,7 +92,7 @@ export const registerCompany = async (
   }
   const cik = toCik(entry.cik_str);
 
-  const { company, isNew } = await prisma.$transaction(async (tx) => {
+  const { company, isNew } = await prisma.$withUser({ userId }, async (tx) => {
     const existing = await tx.company.findUnique({ where: { cik } });
     // 同時登録で create が衝突しても cik の一意制約で重複はしない（片方がエラーになる）
     const company =
@@ -128,22 +128,29 @@ export const registerCompany = async (
 };
 
 // ウォッチ中（ギャラリー表示用）の銘柄一覧
-export const getCompaniesWithDocument = async ({ userId }: Principal) => {
-  return prisma.company.findMany({
-    where: { watchlists: { some: { userId, archivedAt: null } } },
-    include: documentsInclude,
-  });
+export const getCompaniesWithDocument = async (principal: Principal) => {
+  // userId の条件はアプリ層の分離。RLS（$withUser）でも他のユーザのウォッチは見えない
+  return prisma.$withUser(principal, (tx) =>
+    tx.company.findMany({
+      where: {
+        watchlists: { some: { userId: principal.userId, archivedAt: null } },
+      },
+      include: documentsInclude,
+    }),
+  );
 };
 
 // アーカイブ済み（アーカイブ表示用）の銘柄一覧。アーカイブした日時の新しい順
-export const getArchivedCompaniesWithDocument = async ({
-  userId,
-}: Principal) => {
-  const rows = await prisma.watchlist.findMany({
-    where: { userId, archivedAt: { not: null } },
-    orderBy: { archivedAt: "desc" },
-    include: { company: { include: documentsInclude } },
-  });
+export const getArchivedCompaniesWithDocument = async (
+  principal: Principal,
+) => {
+  const rows = await prisma.$withUser(principal, (tx) =>
+    tx.watchlist.findMany({
+      where: { userId: principal.userId, archivedAt: { not: null } },
+      orderBy: { archivedAt: "desc" },
+      include: { company: { include: documentsInclude } },
+    }),
+  );
   return rows.map((w) => w.company);
 };
 
@@ -231,22 +238,24 @@ export const getDocumentContent = async (documentId: string) => {
 };
 
 // ウォッチをアーカイブする。マスタと取得済みの決算（Document / DocumentContent / Financial）はそのまま残す
-export const deleteCompany = ({ userId }: Principal, id: CompanyId) =>
-  setArchivedAt(userId, id, new Date());
+export const deleteCompany = (principal: Principal, id: CompanyId) =>
+  setArchivedAt(principal, id, new Date());
 
 // アーカイブしたウォッチをギャラリー表示に戻す
-export const restoreCompany = ({ userId }: Principal, id: CompanyId) =>
-  setArchivedAt(userId, id, null);
+export const restoreCompany = (principal: Principal, id: CompanyId) =>
+  setArchivedAt(principal, id, null);
 
 const setArchivedAt = async (
-  userId: string,
+  principal: Principal,
   companyId: CompanyId,
   archivedAt: Date | null,
 ) => {
-  const { count } = await prisma.watchlist.updateMany({
-    where: { userId, companyId },
-    data: { archivedAt },
-  });
+  const { count } = await prisma.$withUser(principal, (tx) =>
+    tx.watchlist.updateMany({
+      where: { userId: principal.userId, companyId },
+      data: { archivedAt },
+    }),
+  );
   if (count === 0) {
     throw new NotFoundError("Not found");
   }

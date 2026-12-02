@@ -2,7 +2,7 @@
 //
 //   npm run apikey -- create --email you@example.com --name claude-code [--scopes companies:read] [--expires-days 90]
 //   npm run apikey -- list   --email you@example.com
-//   npm run apikey -- revoke --id <ApiKey.id>
+//   npm run apikey -- revoke --email you@example.com --id <ApiKey.id>
 //
 // キー本体は create の出力に一度だけ表示される。DB にはハッシュしか残らない。
 import "dotenv/config";
@@ -14,21 +14,27 @@ import {
   revokeApiKey,
 } from "../services/apiKey.service.js";
 import { asUserId } from "../types/branded.js";
-import { ALL_SCOPES, isScope, type Scope } from "../types/principal.js";
+import {
+  ALL_SCOPES,
+  isScope,
+  type Principal,
+  type Scope,
+} from "../types/principal.js";
 
 const usage = `usage:
   apikey create --email <email> --name <name> [--scopes a,b] [--expires-days N]
   apikey list   --email <email>
-  apikey revoke --id <id>
+  apikey revoke --email <email> --id <id>
 scopes: ${ALL_SCOPES.join(", ")}（省略時はすべて）`;
 
 class UsageError extends Error {}
 
-const findUserId = async (email: string | undefined) => {
+// CLI は管理用なので、指定したユーザのすべてのスコープを持つ Principal として操作する
+const findPrincipal = async (email: string | undefined): Promise<Principal> => {
   if (!email) throw new UsageError("--email は必須です");
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) throw new UsageError(`ユーザが見つかりません: ${email}`);
-  return asUserId(user.id);
+  return { userId: asUserId(user.id), scopes: ALL_SCOPES };
 };
 
 const parseScopes = (raw: string | undefined): Scope[] => {
@@ -64,10 +70,9 @@ const main = async () => {
 
   switch (positionals[0]) {
     case "create": {
-      const userId = await findUserId(values.email);
+      const principal = await findPrincipal(values.email);
       if (!values.name) throw new UsageError("--name は必須です");
-      const created = await createApiKey({
-        userId,
+      const created = await createApiKey(principal, {
         name: values.name,
         scopes: parseScopes(values.scopes),
         expiresAt: parseExpiresAt(values["expires-days"]),
@@ -81,7 +86,7 @@ const main = async () => {
       return;
     }
     case "list": {
-      const keys = await listApiKeys(await findUserId(values.email));
+      const keys = await listApiKeys(await findPrincipal(values.email));
       console.table(
         keys.map((k) => ({
           id: k.id,
@@ -97,8 +102,9 @@ const main = async () => {
       return;
     }
     case "revoke": {
+      const principal = await findPrincipal(values.email);
       if (!values.id) throw new UsageError("--id は必須です");
-      const revoked = await revokeApiKey(values.id);
+      const revoked = await revokeApiKey(principal, values.id);
       console.log(
         revoked
           ? `失効しました: ${values.id}`
