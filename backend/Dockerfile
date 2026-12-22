@@ -5,6 +5,7 @@ COPY package.json ./
 RUN npm install
 COPY . .
 
-RUN npx prisma generate
+#ビルド時のためにダミーの情報にする
+RUN MIGRATION_DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy npx prisma generate
 
 CMD ["npm", "run", "dev"]

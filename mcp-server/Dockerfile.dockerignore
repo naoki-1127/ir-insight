@@ -4,3 +4,4 @@
 !go.sum
 !mcp-server/**/*.go
 mcp-server/**/*_test.go
+.env*
