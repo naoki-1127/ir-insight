@@ -23,6 +23,7 @@ export const useAuthStore = defineStore("auth", {
       this.token = res.data.accessToken;
       localStorage.setItem("token", this.token);
     },
+
     async login(email: string, password: string) {
       const res = await axios.post(
         `${import.meta.env.VITE_API_BASE_URL}/login`,
@@ -34,18 +35,8 @@ export const useAuthStore = defineStore("auth", {
       );
       this.token = res.data.accessToken;
       localStorage.setItem("token", this.token);
-      //await this.fetchMe();
     },
-    async fetchMe() {
-      try {
-        const res = await api.get("/me");
-        this.user = res.data;
-      } catch (err) {
-        // トークン無効ならログアウト
-        this.logout();
-        throw err;
-      }
-    },
+
     async logout() {
       try {
         // 👇 サーバーに通知（refreshToken削除）

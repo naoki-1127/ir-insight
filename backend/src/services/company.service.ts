@@ -154,30 +154,11 @@ export const getArchivedCompaniesWithDocument = async (
   return rows.map((w) => w.company);
 };
 
-export const getLatestFilingMeta = async (ticker: CompanyId) => {
+// 最新の決算ドキュメントを本文つきで返す
+export const getLatestDocumentWithContents = async (companyId: CompanyId) => {
   try {
     const data = await prisma.document.findFirst({
-      where: { companyId: ticker },
-      orderBy: [
-        {
-          fiscalYear: "desc",
-        },
-        {
-          quarter: "desc",
-        },
-      ],
-    });
-    //console.log("check");
-    return data;
-  } catch (err) {
-    console.log(err);
-  }
-};
-
-export const getLatestFilingMeta2 = async (ticker: CompanyId) => {
-  try {
-    const data = await prisma.document.findFirst({
-      where: { companyId: ticker },
+      where: { companyId },
       orderBy: [
         {
           fiscalYear: "desc",

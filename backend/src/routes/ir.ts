@@ -4,31 +4,17 @@ import {
   authMiddleware,
   requirePrincipal,
 } from "../middleware/auth.js";
-import { getGuidanse, summarizeIRText } from "../services/ai.service.js";
+import { summarizeIRText } from "../services/ai.service.js";
 import {
-  getLatestFilingMeta,
   getCompaniesWithDocument,
   getArchivedCompaniesWithDocument,
   getDocumentContent,
-  getLatestFilingMeta2,
+  getLatestDocumentWithContents,
 } from "../services/company.service.js";
-import type { DocumentId, CompanyId } from "../types/branded.js";
+import type { CompanyId } from "../types/branded.js";
 
 const router = Router();
 
-type SearchQuery = {
-  ticker: CompanyId;
-};
-type LatestFilingMeta = {
-  id: DocumentId;
-  title: string;
-  fileurl: string;
-  companyId: CompanyId;
-  fiscalYear: number;
-  quarter: number;
-  periodType: string;
-};
-type LatestFilingResponse = LatestFilingMeta | [] | { error: string };
 type SummaryText = {
   driver: string | null;
   risks: string[];
@@ -37,7 +23,7 @@ type SummaryText = {
     sentiment: "positive" | "negative" | "neutral";
   }[];
   fiscalYear: number;
-  quarter: number;
+  quarter: number | null;
 };
 export type SummaryTextResponse =
   | {
@@ -85,26 +71,6 @@ router.get(
 );
 
 router.get(
-  "/summary/latest-id",
-  authMiddleware,
-  async (
-    req: Request<{}, {}, {}, SearchQuery>,
-    res: Response<LatestFilingResponse>,
-  ) => {
-    const ticker = req.query.ticker;
-    if (!ticker) return res.json([]);
-    console.log("check_ticker", ticker);
-    try {
-      const latestFiling = await getLatestFilingMeta(ticker);
-      return res.json(latestFiling);
-    } catch (err) {
-      console.error(err);
-      return res.status(500).json({ error: "取得に失敗しました" });
-    }
-  },
-);
-
-router.get(
   "/summary/:companyId/text",
   authMiddleware,
   async (
@@ -118,7 +84,7 @@ router.get(
         .json({ success: false, error: "企業情報が取得できませんでした" });
     }
     try {
-      const document = await getLatestFilingMeta2(companyId);
+      const document = await getLatestDocumentWithContents(companyId);
       console.log(document);
       if (!document) {
         return res.status(404).json({
@@ -134,55 +100,6 @@ router.get(
       }
 
       const result = await summarizeIRText(contentEn);
-      if (!result.success) {
-        return res.json({ success: false, error: result.error });
-      }
-      return res.json({
-        success: true,
-        data: {
-          ...result.data,
-          fiscalYear: document.fiscalYear,
-          quarter: document.quarter,
-        },
-      });
-    } catch (err) {
-      console.error(err);
-      return res
-        .status(500)
-        .json({ success: false, error: "取得に失敗しました" });
-    }
-  },
-);
-
-router.get(
-  "/summary/:companyId/text2",
-  authMiddleware,
-  async (
-    req: Request<{ companyId: CompanyId }>,
-    res: Response<SummaryTextResponse>,
-  ) => {
-    const { companyId } = req.params;
-    if (!companyId) {
-      return res
-        .status(400)
-        .json({ success: false, error: "企業情報が取得できませんでした" });
-    }
-    try {
-      const document = await getLatestFilingMeta2(companyId);
-      if (!document) {
-        return res.status(404).json({
-          success: false,
-          error: "ドキュメントが見つかりませんでした",
-        });
-      }
-      const contentEn = document.contents[0]?.contentEn;
-      if (!contentEn) {
-        return res
-          .status(400)
-          .json({ success: false, error: "8K情報が取得できませんでした" });
-      }
-
-      const result = await getGuidanse(contentEn);
       if (!result.success) {
         return res.json({ success: false, error: result.error });
       }
