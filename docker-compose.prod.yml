@@ -4,7 +4,7 @@
 #
 # - ports: を書いてよいのは caddy だけ。ほかはコンテナ間の通信だけにする
 # - 必須の変数は ${VAR:?} で参照し、未設定なら起動前に止める
-# - frontend の配信と caddy は未対応（この時点では外部からは接続できない）
+# - サーバには、このファイルと deploy/Caddyfile、.env.prod を置く
 
 # ローカル（ir-insight）と DB のボリュームやコンテナ名が混ざらないようにする
 name: ir-insight-prod
@@ -146,6 +146,32 @@ services:
       backend:
         condition: service_healthy
 
+  # HTTPS の終端、リバースプロキシ、frontend の静的配信。外部に公開するのはここだけ
+  caddy:
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-caddy:${IMAGE_TAG:?}
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        VITE_API_BASE_URL: ${API_PUBLIC_URL:?}
+    mem_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:?}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 証明書を保存する。消すと取り直しになり、Let's Encrypt の回数制限にかかることがある
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   db_data:
   redis_data:
+  caddy_data:
+  caddy_config:

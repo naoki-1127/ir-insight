@@ -36,6 +36,13 @@
 - アプリ用ロールがないと backend は起動しない（ADR 0005）ので、順番を Compose に持たせて手作業の漏れをなくす
 - 所有者の接続情報（`MIGRATION_DATABASE_URL`）は `migrate` にだけ渡し、常時動く backend には渡さない
 
+### frontend は caddy のイメージに入れて配信する
+
+- frontend の Dockerfile の `prod` ステージで、ビルドした静的ファイルを caddy のイメージに入れる。配信専用のコンテナは増やさない
+- API の URL は JS に埋め込まれるため、本番の URL ごとにイメージを作る。`VITE_API_BASE_URL` が空ならビルドを止める
+- `deploy/Caddyfile` はイメージに入れずマウントする。設定だけの変更でイメージを作り直さずに済む
+- `/internal/*` は caddy で 404 にする。backend の内部シークレットの検証と合わせて二重に防ぐ
+
 ## 検討した他の案
 
 - **`!reset` / `!override` タグで重ねたまま消す**：動くが、共通側にポートやマウントを足すたびに本番側で消す必要があり、忘れると公開される
