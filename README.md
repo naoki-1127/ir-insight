@@ -206,9 +206,9 @@ Earnings -
 ## 起動コマンド
 
 - ローカル
-  `docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env.local up`
+  `docker compose up -d`
 - 本番
-  `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d`
+  `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`
 
 ## MCPサーバ　デバッグ用コマンド
 
