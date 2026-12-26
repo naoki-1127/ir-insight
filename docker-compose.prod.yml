@@ -1,42 +1,177 @@
+# 本番専用。これだけで完結させ、docker-compose.yml（ローカル専用）とは重ねない（ADR 0006）。
+#
+#   起動：docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+#
+# - ports: を書いてよいのは caddy だけ。ほかはコンテナ間の通信だけにする
+# - 必須の変数は ${VAR:?} で参照し、未設定なら起動前に止める
+# - サーバには、このファイルと deploy/Caddyfile、.env.prod を置く
+
+# ローカル（ir-insight）と DB のボリュームやコンテナ名が混ざらないようにする
+name: ir-insight-prod
+
+x-service: &service
+  restart: always
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   db:
+    <<: *service
     image: postgres:15
-    container_name: postgres_ir
-    restart: always
+    mem_limit: 512m
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # 初期化中の一時サーバはソケットでしか待ち受けないので、TCP で確かめる
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   redis:
+    <<: *service
     image: redis:7-alpine
-    container_name: redis_ir
-    restart: always
+    mem_limit: 128m
+    # 再起動でジョブ（BullMQ）を失わないように AOF を有効にする
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # マイグレーションとアプリ用ロールの作成。up のたびに 1 回実行して終わる（何度実行しても同じ結果になる）。
+  # 所有者の接続情報（MIGRATION_DATABASE_URL）はここにだけ渡す
+  migrate:
+    <<: *service
+    restart: "no"
+    image: ghcr.io/naoki-1127/ir-insight-backend-migrate:${IMAGE_TAG:?}
+    build:
+      context: ./backend
+      target: migrate
+    init: true
+    mem_limit: 512m
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
+    depends_on:
+      db:
+        condition: service_healthy
 
   backend:
-    restart: always
-    volumes: []
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-backend:${IMAGE_TAG:?}
+    build:
+      context: ./backend
+      target: prod
+    init: true
+    mem_limit: 512m
+    environment:
+      PORT: "3000"
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      DATABASE_URL: ${DATABASE_URL:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?}
+      BATCH_SECRET: ${BATCH_SECRET:?}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      EDGAR_CHECKER_URL: http://edgar-checker:8080
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
     depends_on:
-      - db
-      - redis
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      edgar-checker:
+        condition: service_started
+    healthcheck:
+      # HTTP の応答が返れば生きているとみなす（ステータスは問わない）
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
   edgar-checker:
-    restart: always
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-edgar-checker:${IMAGE_TAG:?}
+    build:
+      context: .
+      dockerfile: edgar-checker/Dockerfile
+    mem_limit: 64m
+    environment:
+      SEC_USER_AGENT: ${SEC_USER_AGENT:?}
 
   mcp-server:
-    restart: always
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-mcp-server:${IMAGE_TAG:?}
+    build:
+      context: .
+      dockerfile: mcp-server/Dockerfile
+    mem_limit: 64m
+    environment:
+      APP_ENV: prod
+      LISTEN_ADDR: ":8081"
+      PUBLIC_URL: ${MCP_PUBLIC_URL:?}
+      BACKEND_URL: http://backend:3000
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?}
+      AUTH_MODES: ${MCP_AUTH_MODES:?}
+      LOG_FORMAT: json
+    depends_on:
+      backend:
+        condition: service_healthy
 
   batch:
-    restart: always
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-batch:${IMAGE_TAG:?}
+    build: ./batch
+    init: true
+    mem_limit: 192m
+    environment:
+      BACKEND_URL: http://backend:3000
+      CRON_SCHEDULE: ${CRON_SCHEDULE:?}
+      BATCH_SECRET: ${BATCH_SECRET:?}
+    depends_on:
+      backend:
+        condition: service_healthy
 
-  frontend:
-    restart: always
-    volumes: []
+  # HTTPS の終端、リバースプロキシ、frontend の静的配信。外部に公開するのはここだけ
+  caddy:
+    <<: *service
+    image: ghcr.io/naoki-1127/ir-insight-caddy:${IMAGE_TAG:?}
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        VITE_API_BASE_URL: ${API_PUBLIC_URL:?}
+    mem_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:?}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 証明書を保存する。消すと取り直しになり、Let's Encrypt の回数制限にかかることがある
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   db_data:
   redis_data:
+  caddy_data:
+  caddy_config:

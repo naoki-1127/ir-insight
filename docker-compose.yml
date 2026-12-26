@@ -20,7 +20,9 @@ services:
       - redis_data:/data
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: dev
     container_name: express_ir
     ports:
       - "3000:3000"
@@ -50,6 +52,8 @@ services:
       context: .
       dockerfile: mcp-server/Dockerfile
     container_name: mcp_server_ir
+    ports:
+      - "8081:8081"
     depends_on:
       - backend
     environment:
@@ -75,7 +79,9 @@ services:
       BATCH_SECRET: ${BATCH_SECRET}
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: dev
     container_name: vue_ir
     ports:
       - "5173:5173"
