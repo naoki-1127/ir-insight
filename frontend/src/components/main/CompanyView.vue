@@ -295,7 +295,6 @@ watch(
             />
             {{ summary.text }}
           </li>
-          <li>{{ summaryText.error }}</li>
         </ul>
       </div>
     </div>
@@ -343,7 +342,6 @@ watch(
             <TriangleAlert class="w-4 h-4 mt-0.5 text-yellow-400 shrink-0" />
             <span>{{ risk }}</span>
           </li>
-          <li>{{ summaryText.error }}</li>
         </ul>
       </div>
     </div>

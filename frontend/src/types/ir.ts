@@ -31,7 +31,7 @@ export type IRSummaryText = {
   risks: string[];
   summaries: IRSummaryItem[];
   fiscalYear: number;
-  quarter: number;
+  quarter: number | null;
 };
 
 // バックエンドのレスポンス全体(成功/失敗)
