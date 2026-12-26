@@ -151,7 +151,7 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 
 ### backend
 `PORT`、`FRONTEND_URL`、`DATABASE_URL`（アプリ用ロール）、`MIGRATION_DATABASE_URL`（所有者ロール）、`JWT_SECRET`、
-`INTERNAL_API_SECRET`、`BATCH_SECRET`、`REDIS_HOST` / `REDIS_PORT`、`EDGAR_CHECKER_URL`、`OPENAI_API_KEY`
+`INTERNAL_API_SECRET`、`BATCH_SECRET`、`REDIS_HOST` / `REDIS_PORT`、`EDGAR_CHECKER_URL`、`SEC_USER_AGENT`（edgar-checker と同じ値）、`OPENAI_API_KEY`
 
 ### その他
 - edgar-checker：`SEC_USER_AGENT`（本番は実在する連絡先を必須にする）、`PORT`

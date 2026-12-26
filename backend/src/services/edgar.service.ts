@@ -1,12 +1,10 @@
 import * as cheerio from "cheerio";
+import { secFetch } from "../lib/sec.js";
 
 export const get8KPressReleaseHtml = async (
   cik: string,
   accessionNumber: string,
 ) => {
-  const SEC_HEADERS = {
-    "User-Agent": "YourCompanyName contact@yourcompany.com",
-  };
   const cikNumeric = cik.replace(/^CIK0*/, "");
   // Step1: 8-K (item 2.02) のaccessionNumberを取得
   const res = await submissionsList(cik);
@@ -17,7 +15,7 @@ export const get8KPressReleaseHtml = async (
   const accNo = accessionNumber.replace(/-/g, "");
   const indexUrl = `https://www.sec.gov/Archives/edgar/data/${cikNumeric}/${accNo}/${accessionNumber}-index.htm`;
   console.log("indexUrl:", indexUrl);
-  const primaryRes = await fetch(indexUrl, { headers: SEC_HEADERS });
+  const primaryRes = await secFetch(indexUrl);
   if (!primaryRes.ok) {
     throw new Error(`primaryDocument取得失敗: ${primaryRes.status}`);
   }
@@ -41,7 +39,7 @@ export const get8KPressReleaseHtml = async (
   const ex991Url = `https://www.sec.gov/Archives/edgar/data/${cikNumeric}/${accNo}/${ex991Filename}`;
   console.log("ex991Url:", ex991Url);
 
-  const ex991Res = await fetch(ex991Url);
+  const ex991Res = await secFetch(ex991Url);
   if (!ex991Res.ok) {
     throw new Error(`EX-99.1取得失敗: ${ex991Res.status}`);
   }
@@ -57,7 +55,7 @@ export const get8KPressReleaseHtml = async (
 };
 
 const submissionsList = async (cik: string) => {
-  const res = await fetch(`https://data.sec.gov/submissions/${cik}.json`);
+  const res = await secFetch(`https://data.sec.gov/submissions/${cik}.json`);
   return res;
 };
 

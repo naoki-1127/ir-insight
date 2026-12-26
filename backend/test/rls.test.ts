@@ -37,6 +37,7 @@ describe("RLS（Watchlist / ApiKey）", { skip }, () => {
   before(async () => {
     process.env.DATABASE_URL = APP_URL;
     process.env.REDIS_HOST ??= "localhost";
+    process.env.SEC_USER_AGENT ??= "IRInsightTest test@example.com";
     prismaMod = await import("../src/lib/prisma.js");
     apiKeys = await import("../src/services/apiKey.service.js");
     companies = await import("../src/services/company.service.js");

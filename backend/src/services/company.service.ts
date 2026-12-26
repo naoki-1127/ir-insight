@@ -1,4 +1,5 @@
 import { redis } from "../lib/redis.js";
+import { secFetch } from "../lib/sec.js";
 import { prisma } from "../lib/prisma.js";
 import type { CompanyId } from "../types/branded.js";
 import { asCompanyId } from "../types/branded.js";
@@ -31,7 +32,7 @@ const fetchTickerMap = async (): Promise<TickerEntry[]> => {
   const cached = await redis.get(TICKER_MAP_KEY);
   if (cached) return JSON.parse(cached);
 
-  const res = await fetch("https://www.sec.gov/files/company_tickers.json");
+  const res = await secFetch("https://www.sec.gov/files/company_tickers.json");
   if (!res.ok) throw new Error(`SEC API ${res.status}`);
   const data = await res.json();
   const entries = Object.values(data) as TickerEntry[];
