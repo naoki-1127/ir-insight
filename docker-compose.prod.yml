@@ -4,7 +4,7 @@
 #
 # - ports: を書いてよいのは caddy だけ。ほかはコンテナ間の通信だけにする
 # - 必須の変数は ${VAR:?} で参照し、未設定なら起動前に止める
-# - サーバには、このファイルと deploy/Caddyfile、.env.prod を置く
+# - サーバには、このファイルと deploy/、.env.prod を置く
 
 # ローカル（ir-insight）と DB のボリュームやコンテナ名が混ざらないようにする
 name: ir-insight-prod

@@ -188,7 +188,9 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 │       └── tools/            # MCP ツール定義・ハンドラ
 ├── deploy/
 │   ├── Caddyfile
-│   └── backup.sh             # pg_dump → オブジェクトストレージ
+│   ├── backup.sh             # pg_dump → オブジェクトストレージ
+│   ├── restore.sh            # バックアップからの復元
+│   └── lib.sh                # 上の 2 つの共通処理
 ├── docs/adr/                 # 設計判断の記録
 ├── go.mod                    # Go はルートの module `irinsight` を共有
 ├── docker-compose.yml        # ローカル専用（Caddy なし、ポート公開可）
@@ -218,7 +220,11 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
   - リモート（HTTP）：MCP Inspector か Claude Code から `http://localhost:8081/mcp`
 - Go のビルド成果物（`mcp-server/mcp-server`、`edgar-checker/edgar-checker`）はコミットしない
 - デプロイ：GitHub Actions でイメージをビルド → GHCR に push → SSH で `docker compose -f docker-compose.prod.yml --env-file .env.prod pull` → 同じ指定で `up -d`
-- バックアップ：cron で日次 `pg_dump` → オブジェクトストレージ。Lightsail の自動スナップショットも併用する。復元手順は実際に試して検証しておく
+- バックアップ：サーバの cron で日次に `deploy/backup.sh` を実行し、`pg_dump` を Lightsail のバケットに保存する。Lightsail の自動スナップショットも併用する（[ADR 0008](docs/adr/0008-daily-db-backup.md)）
+  - 準備：バケットをインスタンスと同じリージョンに非公開で作り、「リソースアクセス」でインスタンスをアタッチする。`.env.prod` に `BACKUP_BUCKET` と `BACKUP_REGION` を書く
+  - cron の例（UTC）：`0 20 * * * cd <配置先> && ./deploy/backup.sh >> backup.log 2>&1`
+  - 復元：`./deploy/restore.sh` で一覧、`./deploy/restore.sh latest` で最新のものから復元し、そのあと `up -d` する
+  - `.env.prod` はバックアップに含まれないので、別に保管する
 - Lightsail のファイアウォール：443/80 だけを公開し、SSH は自分の IP に限定する
 
 ## 進め方（フェーズ）
