@@ -198,7 +198,9 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 ## 開発・運用
 
 - 起動
-  - ローカル：`docker compose up -d`（イメージを作り直すときは `--build`、依存や Prisma の生成物が変わったときは `--build -V`）
+  - ローカル：`docker compose up -d`（イメージを作り直すときは `--build`）
+    - `node_modules` は名前付きボリュームに置く。`--build` や `-V` では更新されないので、依存や Prisma の生成物が変わったときは、そのサービスのボリュームを消して作り直す（例：backend）
+      `docker compose rm -sf backend && docker volume rm nodejs-irinsight_backend_node_modules && docker compose up -d --build backend`
   - 本番：`docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`
 - 2 つの Compose ファイルは重ねて使わない。ローカルのポート公開やソースのマウントが本番に混ざるため。`docker-compose.prod.yml` で `ports:` を書くのは caddy だけにする（[ADR 0006](docs/adr/0006-standalone-compose-files.md)）
 - backend と frontend の Dockerfile はステージを分けている。ローカルは `dev`、本番は `prod`（既定）を使う。backend のマイグレーションは `migrate`。frontend の `prod` は、ビルドした静的ファイルを入れた caddy のイメージになる
