@@ -212,6 +212,7 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 - MCP 用の API キーは backend の CLI で発行・一覧・失効する（`npm run apikey -- create --email <email> --name <name>`。本番のコンテナでは `node dist/scripts/apikey.js create ...`。[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
 - backend のテスト：`npm test`（Node のテストランナーを tsx で実行する）。DB の統合テスト（RLS、決算の保存）は `RLS_TEST_MIGRATION_DATABASE_URL` と `RLS_TEST_DATABASE_URL`（テスト用の DB）を設定したときだけ動く
 - CI（`.github/workflows/ci.yml`）：PR と `main` への push で、backend（型チェック、マイグレーション、DB の統合テストを含むテスト）、frontend と batch の型チェック、Go の `gofmt`・`vet`・テストを実行する
+  - すべて通ると本番用イメージもビルドする。`main` では GHCR に push し、タグはコミットハッシュにする（`.env.prod` の `IMAGE_TAG` に指定する）。frontend に埋め込む API の URL は、リポジトリの変数 `API_PUBLIC_URL` に設定する（[ADR 0009](docs/adr/0009-build-images-in-ci.md)）
 - 8-K 取得ジョブは失敗しても自動で再試行しない。`npm run jobs -- failed` で確認し、原因を直してから `npm run jobs -- retry` で再実行する。過去分の取り直しは `npm run jobs -- backfill --ticker <T>`（[ADR 0003](docs/adr/0003-earnings-job-failures-manual-rerun.md)）
 - MCP の動作確認
   - リモート（HTTP）：MCP Inspector か Claude Code から `http://localhost:8081/mcp`
