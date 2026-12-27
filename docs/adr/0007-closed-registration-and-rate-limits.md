@@ -13,7 +13,7 @@
 
 - `REGISTRATION_ENABLED=true` のときだけ `/register` を受け付け、それ以外は 403 を返す。設定を忘れたときに開かないよう、未設定なら閉じる
 - 閉じているときのユーザは CLI で作る（`npm run user -- create --email <email>`。本番のコンテナでは `node dist/scripts/user.js create --email <email>`）。パスワードはシェルの履歴に残らないよう、引数では受け取らない
-- ローカルの Compose では `true` にする
+- ローカルの Compose では、`.env` で指定しなければ `true` にする
 
 ### レート制限
 

@@ -87,7 +87,6 @@ services:
       REDIS_PORT: "6379"
       EDGAR_CHECKER_URL: http://edgar-checker:8080
       SEC_USER_AGENT: ${SEC_USER_AGENT:?}
-      # Web からのユーザ登録。既定は閉じる（ADR 0007）
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:?}
     depends_on:
