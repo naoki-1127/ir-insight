@@ -38,6 +38,8 @@ services:
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
       EDGAR_CHECKER_URL: ${EDGAR_CHECKER_URL}
+      SEC_USER_AGENT: ${SEC_USER_AGENT}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
 
   edgar-checker:
     build:

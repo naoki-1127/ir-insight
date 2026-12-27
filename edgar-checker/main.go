@@ -69,8 +69,7 @@ func main() {
 	userAgent := os.Getenv("SEC_USER_AGENT")
 	if userAgent == "" {
 		// SECはUser-Agent未設定のリクエストをブロックすることがあるため必須。
-		// 本番では実際の連絡先を SEC_USER_AGENT 環境変数で設定すること。
-		userAgent = "IRInsight contact@example.com"
+		log.Fatal("[edgar-checker] SEC_USER_AGENT is required")
 	}
 
 	mux := http.NewServeMux()

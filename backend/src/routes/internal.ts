@@ -5,6 +5,7 @@ import {
   requireScope,
 } from "../middleware/internalAuth.js";
 import { requirePrincipal } from "../middleware/auth.js";
+import { registerCompanyRateLimit } from "../middleware/rateLimit.js";
 import { verifyApiKey } from "../services/apiKey.service.js";
 import {
   getCompaniesWithDocument,
@@ -77,6 +78,7 @@ router.get(
 router.post(
   "/companies",
   requireScope(SCOPES.companiesWrite),
+  registerCompanyRateLimit,
   async (req: Request<{}, {}, { ticker?: unknown }>, res: Response) => {
     const { ticker } = req.body ?? {};
     if (typeof ticker !== "string" || !ticker) {
