@@ -7,6 +7,29 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
 });
 
+// リフレッシュトークンは 1 回使うと無効になる。同時に 401 になったリクエストが
+// それぞれ /refresh を呼ぶと 2 本目以降が失敗するので、実行中のものを共有する
+let refreshing: Promise<string> | null = null;
+
+const refreshAccessToken = () => {
+  refreshing ??= axios
+    .post(
+      `${import.meta.env.VITE_API_BASE_URL}/refresh`,
+      {},
+      { withCredentials: true },
+    )
+    .then((res) => {
+      const token: string = res.data.accessToken;
+      useAuthStore().token = token;
+      localStorage.setItem("token", token);
+      return token;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+};
+
 api.interceptors.request.use((config) => {
   const auth = useAuthStore();
   if (auth.token) {
@@ -25,19 +48,13 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const res = await axios.post(
-          `${import.meta.env.VITE_API_BASE_URL}/refresh`,
-          {},
-          {
-            withCredentials: true,
-          },
-        );
-        auth.token = res.data.accessToken;
-        originalRequest.headers.Authorization = `Bearer ${auth.token}`;
+        const token = await refreshAccessToken();
+        originalRequest.headers.Authorization = `Bearer ${token}`;
         return api(originalRequest);
       } catch (e) {
         auth.token = "";
-        router.push("/login");
+        localStorage.removeItem("token");
+        router.push("/"); // ログイン画面
       }
     }
 
