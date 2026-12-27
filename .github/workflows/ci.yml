@@ -102,8 +102,8 @@ jobs:
           cache: npm
           cache-dependency-path: batch/package-lock.json
       - run: npm ci
-      - name: 型チェック
-        run: npx tsc --noEmit
+      - name: 型チェックとビルド
+        run: npm run build
 
   go:
     runs-on: ubuntu-latest

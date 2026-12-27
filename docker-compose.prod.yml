@@ -137,7 +137,9 @@ services:
   batch:
     <<: *service
     image: ghcr.io/naoki-1127/ir-insight-batch:${IMAGE_TAG:?}
-    build: ./batch
+    build:
+      context: ./batch
+      target: prod
     init: true
     mem_limit: 192m
     environment:

@@ -68,7 +68,9 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-text}
 
   batch:
-    build: ./batch
+    build:
+      context: ./batch
+      target: dev
     container_name: batch_ir
     volumes:
       - ./batch:/app
