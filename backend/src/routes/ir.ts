@@ -4,6 +4,7 @@ import {
   authMiddleware,
   requirePrincipal,
 } from "../middleware/auth.js";
+import { summaryRateLimit } from "../middleware/rateLimit.js";
 import { summarizeIRText } from "../services/ai.service.js";
 import {
   getCompaniesWithDocument,
@@ -73,6 +74,7 @@ router.get(
 router.get(
   "/summary/:companyId/text",
   authMiddleware,
+  summaryRateLimit,
   async (
     req: Request<{ companyId: CompanyId }>,
     res: Response<SummaryTextResponse>,

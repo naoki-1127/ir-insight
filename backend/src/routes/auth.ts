@@ -11,6 +11,8 @@ import {
   type AuthResponse,
   type LogoutResponse,
 } from "../services/auth.service.js";
+import { authRateLimit } from "../middleware/rateLimit.js";
+import { requireRegistrationEnabled } from "../middleware/registration.js";
 
 const router = Router();
 
@@ -24,6 +26,8 @@ const { maxAge, ...clearRefreshCookieOptions } = refreshCookieOptions;
 
 router.post(
   "/register",
+  requireRegistrationEnabled,
+  authRateLimit,
   async (
     req: Request<{}, {}, AuthCredentials>,
     res: Response<AuthResponse>,
@@ -51,6 +55,7 @@ router.post(
 // --- ログイン ---
 router.post(
   "/login",
+  authRateLimit,
   async (
     req: Request<{}, {}, AuthCredentials>,
     res: Response<AuthResponse>,
