@@ -13,6 +13,8 @@ import { assertRlsEnforced } from "./lib/prisma.js";
 await assertRlsEnforced();
 
 const app = express();
+// 本番は caddy の 1 段だけを信頼し、X-Forwarded-For から利用者の IP を得る（レート制限で使う）
+app.set("trust proxy", 1);
 app.use(
   cors({
     origin: process.env.FRONTEND_URL, // Vue の開発サーバーの URL

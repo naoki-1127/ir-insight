@@ -3,6 +3,7 @@ import {
   authMiddleware,
   requirePrincipal,
 } from "../middleware/auth.js";
+import { registerCompanyRateLimit } from "../middleware/rateLimit.js";
 import {
   searchCompanies,
   registerCompany,
@@ -97,6 +98,7 @@ router.get(
 router.post(
   "/",
   authMiddleware,
+  registerCompanyRateLimit,
   async (
     req: Request<{}, {}, Partial<CompanyBase>>,
     res: Response<RegisterCompanyResponse>,
