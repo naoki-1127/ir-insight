@@ -210,7 +210,7 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 - backend は `DATABASE_URL` のロールが RLS をバイパスできる（スーパーユーザ・`BYPASSRLS`）と起動しない
 - 本番のユーザは backend の CLI で作る（`node dist/scripts/user.js create --email <email>`。ローカルは `npm run user -- create ...`。[ADR 0007](docs/adr/0007-closed-registration-and-rate-limits.md)）
 - MCP 用の API キーは backend の CLI で発行・一覧・失効する（`npm run apikey -- create --email <email> --name <name>`。本番のコンテナでは `node dist/scripts/apikey.js create ...`。[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
-- backend のテスト：`npm test`（Node のテストランナーを tsx で実行する）。RLS の統合テストは `RLS_TEST_MIGRATION_DATABASE_URL` と `RLS_TEST_DATABASE_URL`（テスト用の DB）を設定したときだけ動く
+- backend のテスト：`npm test`（Node のテストランナーを tsx で実行する）。DB の統合テスト（RLS、決算の保存）は `RLS_TEST_MIGRATION_DATABASE_URL` と `RLS_TEST_DATABASE_URL`（テスト用の DB）を設定したときだけ動く
 - CI（`.github/workflows/ci.yml`）：PR と `main` への push で、backend（型チェック、マイグレーション、DB の統合テストを含むテスト）、frontend と batch の型チェック、Go の `gofmt`・`vet`・テストを実行する
 - 8-K 取得ジョブは失敗しても自動で再試行しない。`npm run jobs -- failed` で確認し、原因を直してから `npm run jobs -- retry` で再実行する。過去分の取り直しは `npm run jobs -- backfill --ticker <T>`（[ADR 0003](docs/adr/0003-earnings-job-failures-manual-rerun.md)）
 - MCP の動作確認
