@@ -208,7 +208,7 @@ Earnings -
 - ローカル
   `docker compose up -d`
 - 本番
-  `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`
+  [docs/deploy.md](docs/deploy.md)
 
 ## MCPサーバ　デバッグ用コマンド
 

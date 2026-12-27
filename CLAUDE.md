@@ -219,7 +219,7 @@ Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（
 - MCP の動作確認
   - リモート（HTTP）：MCP Inspector か Claude Code から `http://localhost:8081/mcp`
 - Go のビルド成果物（`mcp-server/mcp-server`、`edgar-checker/edgar-checker`）はコミットしない
-- デプロイ：GitHub Actions でイメージをビルド → GHCR に push → SSH で `docker compose -f docker-compose.prod.yml --env-file .env.prod pull` → 同じ指定で `up -d`
+- デプロイ（手順は [docs/deploy.md](docs/deploy.md)）：GitHub Actions でイメージをビルド → GHCR に push → SSH で `docker compose -f docker-compose.prod.yml --env-file .env.prod pull` → 同じ指定で `up -d`
 - バックアップ：サーバの cron で日次に `deploy/backup.sh` を実行し、`pg_dump` を Lightsail のバケットに保存する。Lightsail の自動スナップショットも併用する（[ADR 0008](docs/adr/0008-daily-db-backup.md)）
   - 準備：バケットをインスタンスと同じリージョンに非公開で作り、「リソースアクセス」でインスタンスをアタッチする。`.env.prod` に `BACKUP_BUCKET` と `BACKUP_REGION` を書く
   - cron の例（UTC）：`0 20 * * * cd <配置先> && ./deploy/backup.sh >> backup.log 2>&1`
