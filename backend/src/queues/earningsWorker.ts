@@ -2,7 +2,11 @@ import { Worker, Job } from "bullmq";
 import { get8KPressReleaseHtml } from "../services/edgar.service.js";
 import { summarizeIR } from "../services/ai.service.js";
 import * as cheerio from "cheerio";
-import { prisma } from "../lib/prisma.js";
+import {
+  isFilingSaved,
+  parseFiscalPeriod,
+  saveFiling,
+} from "../services/filing.service.js";
 import { redis } from "../lib/redis.js";
 
 export type EarningsJobData = {
@@ -17,14 +21,12 @@ export const earningsWorker = new Worker<EarningsJobData>(
     const { companyId, cik, accessionNumber } = job.data;
     console.log(`[worker] processing: ${accessionNumber}`);
 
+    // companyId のない古い形式のジョブ。Prisma は undefined の条件を無視して
+    // 別の銘柄に一致させてしまうので、ここで止める
+    if (!companyId) throw new Error("companyId がないジョブです（古い形式）");
+
     // 既存チェック（重複スキップ）
-    const exists = await prisma.financial.findFirst({
-      where: {
-        company: { id: companyId },
-        document: { title: accessionNumber },
-      },
-    });
-    if (exists) {
+    if (await isFilingSaved(companyId, accessionNumber)) {
       console.log(`[worker] skip (already exists): ${accessionNumber}`);
       return;
     }
@@ -45,46 +47,26 @@ export const earningsWorker = new Worker<EarningsJobData>(
       // 原因（キー切れ、レート制限など）を直してから `npm run jobs -- retry` で再実行する
       throw new Error(`summarize failed: ${summary.error}`);
     }
-    const [fyPart, qPart] = summary.data.fiscal_period?.split(" ") ?? [];
-    const fiscalYear = Number(fyPart.replace("FY", ""));
-    const quarter = Number(qPart.replace("Q", ""));
-    // DB保存
-    const company = await prisma.company.findFirst({
-      where: { id: companyId },
-    });
-    if (!company) throw new Error(`Company not found: ${cik}`);
+    const period = parseFiscalPeriod(summary.data.fiscal_period);
+    if (!period) {
+      throw new Error(`会計期を読み取れません: ${summary.data.fiscal_period}`);
+    }
 
-    const document = await prisma.document.create({
-      data: {
-        title: accessionNumber,
-        fileUrl: ex991Url,
-        companyId: company.id,
-        fiscalYear: fiscalYear,
-        quarter: quarter,
-        periodType: "Q",
-      },
+    const { financialSaved } = await saveFiling({
+      ...period,
+      companyId,
+      accessionNumber,
+      fileUrl: ex991Url,
+      bodyHtml,
+      revenue: summary.data.revenue,
+      netIncomeGaap: summary.data.net_income_gaap,
+      netIncomeNonGaap: summary.data.net_income_non_gaap,
     });
-
-    await prisma.documentContent.create({
-      data: {
-        documentId: document.id,
-        contentEn: bodyHtml,
-        orderIndex: 0,
-      },
-    });
-
-    await prisma.financial.create({
-      data: {
-        companyId: company.id,
-        documentId: document.id,
-        fiscalYear: fiscalYear,
-        fiscalQuarter: quarter,
-        periodType: "Q",
-        revenue: summary.data.revenue,
-        netIncomeGaap: summary.data.net_income_gaap,
-        netIncomeNonGaap: summary.data.net_income_non_gaap,
-      },
-    });
+    if (!financialSaved) {
+      console.log(
+        `[worker] 同じ会計期の数値があるため本文だけ保存: ${accessionNumber}`,
+      );
+    }
 
     console.log(`[worker] done: ${accessionNumber}`);
   },

@@ -34,7 +34,10 @@ const listFailed = async () => {
     console.log("失敗したジョブはありません");
     return;
   }
-  const tickers = await tickersById([...new Set(jobs.map((j) => j.data.companyId))]);
+  const tickers = await tickersById([
+    // 古い形式のジョブには companyId がない
+    ...new Set(jobs.map((j) => j.data.companyId).filter(Boolean)),
+  ]);
   console.table(
     jobs.map((j) => ({
       id: j.id,
