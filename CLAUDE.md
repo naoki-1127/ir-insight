@@ -135,7 +135,7 @@ CREATE POLICY user_isolation ON "Watchlist"
 ## 設定（12-Factor）
 
 コードは 1 つにし、環境ごとの違いはすべて環境変数で吸収する。各サービスは起動時に必須項目を検証し、不足していれば即終了する（fail fast）。
-Compose 用の env はリポジトリ直下の `.env.local` と `.env.prod` に置く（`--env-file` で指定する）。
+Compose 用の env はリポジトリ直下に置く。ローカルは `.env`（自動で読み込まれる）、本番は `.env.prod`（`--env-file` で指定する）。
 
 ### mcp-server
 | 変数 | ローカル | 本番 |
@@ -156,7 +156,8 @@ Compose 用の env はリポジトリ直下の `.env.local` と `.env.prod` に�
 ### その他
 - edgar-checker：`SEC_USER_AGENT`（本番は実在する連絡先を必須にする）、`PORT`
 - batch：`BACKEND_URL`、`CRON_SCHEDULE`、`BATCH_SECRET`
-- frontend：`VITE_API_BASE_URL`（ビルド時に埋め込まれる）
+- frontend：`VITE_API_BASE_URL`（ビルド時に埋め込まれる。本番は `API_PUBLIC_URL` から渡す）
+- caddy：`FRONTEND_URL`、`API_PUBLIC_URL`、`MCP_PUBLIC_URL`（ホスト名はこの 3 つの URL から決まる）
 
 ### 注意
 - `PUBLIC_URL` はハードコードしない（Protected Resource Metadata と audience の検証がこれに依存する）
@@ -189,28 +190,28 @@ Compose 用の env はリポジトリ直下の `.env.local` と `.env.prod` に�
 │   └── backup.sh             # pg_dump → オブジェクトストレージ
 ├── docs/adr/                 # 設計判断の記録
 ├── go.mod                    # Go はルートの module `irinsight` を共有
-├── docker-compose.yml        # 共通
-├── docker-compose.local.yml  # ローカル用（Caddy なし、DB / Redis のポート公開可）
-├── docker-compose.prod.yml   # 本番用（Caddy 追加、caddy 以外はポート非公開）
+├── docker-compose.yml        # ローカル専用（Caddy なし、ポート公開可）
+├── docker-compose.prod.yml   # 本番専用（単独で完結させる。Caddy 追加、caddy 以外はポート非公開）
 └── .env.example
 ```
 
 ## 開発・運用
 
 - 起動
-  - ローカル：`docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env.local up`
-  - 本番：`docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d`
-- ポートの公開は override 側だけで行う。共通の `docker-compose.yml` には `ports:` を書かない
+  - ローカル：`docker compose up -d`（イメージを作り直すときは `--build`、依存や Prisma の生成物が変わったときは `--build -V`）
+  - 本番：`docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`
+- 2 つの Compose ファイルは重ねて使わない。ローカルのポート公開やソースのマウントが本番に混ざるため。`docker-compose.prod.yml` で `ports:` を書くのは caddy だけにする（[ADR 0006](docs/adr/0006-standalone-compose-files.md)）
+- backend と frontend の Dockerfile はステージを分けている。ローカルは `dev`、本番は `prod`（既定）を使う。backend のマイグレーションは `migrate`。frontend の `prod` は、ビルドした静的ファイルを入れた caddy のイメージになる
 - ローカルと本番で同じ PostgreSQL のメジャーバージョン（15）を使う。SQLite で代用しない
-- マイグレーションは `prisma migrate deploy` で両環境に適用する（所有者ロールで実行する）。その後 `npm run db:app-role` で `DATABASE_URL` のアプリ用ロールを作る（[ADR 0005](docs/adr/0005-rls-for-watchlist-and-apikey.md)）
+- マイグレーションは `prisma migrate deploy` で両環境に適用する（所有者ロールで実行する）。その後 `npm run db:app-role` で `DATABASE_URL` のアプリ用ロールを作る（[ADR 0005](docs/adr/0005-rls-for-watchlist-and-apikey.md)）。本番では `migrate` サービスが `up` のたびに両方を実行し、成功してから backend が起動する
 - backend は `DATABASE_URL` のロールが RLS をバイパスできる（スーパーユーザ・`BYPASSRLS`）と起動しない
-- MCP 用の API キーは backend の CLI で発行・一覧・失効する（`npm run apikey -- create --email <email> --name <name>`。[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
+- MCP 用の API キーは backend の CLI で発行・一覧・失効する（`npm run apikey -- create --email <email> --name <name>`。本番のコンテナでは `node dist/scripts/apikey.js create ...`。[ADR 0002](docs/adr/0002-per-user-api-keys-and-internal-api.md)）
 - backend のテスト：`npm test`（Node のテストランナーを tsx で実行する）。RLS の統合テストは `RLS_TEST_MIGRATION_DATABASE_URL` と `RLS_TEST_DATABASE_URL`（テスト用の DB）を設定したときだけ動く
 - 8-K 取得ジョブは失敗しても自動で再試行しない。`npm run jobs -- failed` で確認し、原因を直してから `npm run jobs -- retry` で再実行する。過去分の取り直しは `npm run jobs -- backfill --ticker <T>`（[ADR 0003](docs/adr/0003-earnings-job-failures-manual-rerun.md)）
 - MCP の動作確認
   - リモート（HTTP）：MCP Inspector か Claude Code から `http://localhost:8081/mcp`
 - Go のビルド成果物（`mcp-server/mcp-server`、`edgar-checker/edgar-checker`）はコミットしない
-- デプロイ：GitHub Actions でイメージをビルド → GHCR に push → SSH で `docker compose pull && docker compose up -d`
+- デプロイ：GitHub Actions でイメージをビルド → GHCR に push → SSH で `docker compose -f docker-compose.prod.yml --env-file .env.prod pull` → 同じ指定で `up -d`
 - バックアップ：cron で日次 `pg_dump` → オブジェクトストレージ。Lightsail の自動スナップショットも併用する。復元手順は実際に試して検証しておく
 - Lightsail のファイアウォール：443/80 だけを公開し、SSH は自分の IP に限定する
 
